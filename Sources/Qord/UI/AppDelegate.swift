@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Combine
 import Darwin
 import SwiftUI
@@ -17,8 +18,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     private var activeObserver: NSObjectProtocol?
     private var hasCleanedUp = false
 
+    public static func isLaunchedAsLoginItem(
+        event: NSAppleEventDescriptor? = NSAppleEventManager.shared().currentAppleEvent
+    ) -> Bool {
+        guard let event else { return false }
+        return event.eventID == AEEventID(kAEOpenApplication) &&
+            event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+    }
+
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
+        let launchedAsLoginItem = Self.isLaunchedAsLoginItem()
 
         setupMainMenu()
         setupStatusItem()
@@ -26,7 +35,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         setupSignalHandlers()
 
         appState.startServices()
-        openMainWindow()
+        if launchedAsLoginItem && appState.isAccessibilityTrusted {
+            NSApp.setActivationPolicy(.accessory)
+        } else {
+            NSApp.setActivationPolicy(.regular)
+            openMainWindow()
+        }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
@@ -164,6 +178,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     }
 
     public func menuNeedsUpdate(_ menu: NSMenu) {
+        appState.refreshLaunchAtLoginStatus()
         menu.removeAllItems()
 
         let hyperStatusTitle = appState.hyperKeyEnabled
@@ -227,6 +242,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         openItem.target = self
         menu.addItem(openItem)
 
+        let loginTitle = appState.launchAtLoginStatus == .requiresApproval
+            ? "登录时自动启动（需在系统设置允许）"
+            : "登录时自动启动"
+        let launchAtLoginItem = NSMenuItem(
+            title: loginTitle,
+            action: #selector(toggleLaunchAtLoginFromMenu),
+            keyEquivalent: ""
+        )
+        launchAtLoginItem.target = self
+        launchAtLoginItem.state = appState.isLaunchAtLoginEnabled ? .on : .off
+        launchAtLoginItem.isEnabled = appState.launchAtLoginStatus != .unavailable
+        menu.addItem(launchAtLoginItem)
+
         let resetItem = NSMenuItem(
             title: "还原默认 Hyper 修饰键",
             action: #selector(resetHyperModifiersFromMenu),
@@ -260,6 +288,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
 
     @objc private func resetHyperModifiersFromMenu() {
         appState.resetHyperModifiersToDefault()
+    }
+
+    @objc private func toggleLaunchAtLoginFromMenu() {
+        if appState.launchAtLoginStatus == .requiresApproval {
+            appState.openLoginItemsSettings()
+        } else {
+            appState.setLaunchAtLoginEnabled(!appState.isLaunchAtLoginEnabled)
+        }
     }
 
     @objc private func quitApplication() {

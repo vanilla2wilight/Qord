@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import CoreGraphics
 import Foundation
 import IOKit.hidsystem
@@ -118,6 +119,41 @@ private final class MockWorkspace: WorkspaceControlling {
         ratio: Double
     ) {
         arrangedWorkspaces.append((primaryBundleID, secondaryBundleID, layout, ratio))
+    }
+}
+
+private final class MockLaunchAtLoginManager: LaunchAtLoginManaging, @unchecked Sendable {
+    var status: LaunchAtLoginStatus
+    var registerHandler: (() throws -> Void)?
+    var unregisterHandler: (() throws -> Void)?
+    var openSettingsCallCount = 0
+
+    init(status: LaunchAtLoginStatus = .notRegistered) {
+        self.status = status
+    }
+
+    func currentStatus() -> LaunchAtLoginStatus {
+        status
+    }
+
+    func register() throws {
+        if let registerHandler {
+            try registerHandler()
+        } else {
+            status = .enabled
+        }
+    }
+
+    func unregister() throws {
+        if let unregisterHandler {
+            try unregisterHandler()
+        } else {
+            status = .notRegistered
+        }
+    }
+
+    func openSystemSettingsLoginItems() {
+        openSettingsCallCount += 1
     }
 }
 
@@ -1615,5 +1651,128 @@ struct CoreEngineTests {
         switcher.toggleApplication(rule: selfPairedRule)
         #expect(workspace.arrangedWorkspaces.isEmpty)
         #expect(runningSafari.hideCallCount == 1)
+    }
+
+    // MARK: LaunchAtLogin & AppDelegate
+
+    @MainActor
+    @Test func appStateLaunchAtLoginRegisterUnregisterHappyPath() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QordLaunchAtLogin-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = ConfigStore(configURL: tempDir.appendingPathComponent("config.json"))
+        let manager = MockLaunchAtLoginManager(status: .notRegistered)
+        let appState = AppState(configStore: store, launchAtLoginManager: manager)
+
+        #expect(appState.launchAtLoginStatus == .notRegistered)
+        #expect(!appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == nil)
+
+        appState.setLaunchAtLoginEnabled(true)
+        #expect(appState.launchAtLoginStatus == .enabled)
+        #expect(appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == nil)
+        #expect(appState.lastTriggeredMessage == "已开启登录时自动启动")
+
+        appState.setLaunchAtLoginEnabled(false)
+        #expect(appState.launchAtLoginStatus == .notRegistered)
+        #expect(!appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == nil)
+        #expect(appState.lastTriggeredMessage == "已关闭登录时自动启动")
+    }
+
+    @MainActor
+    @Test func appStateLaunchAtLoginRequiresApprovalAndOpenSettings() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QordLaunchAtLoginApproval-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = ConfigStore(configURL: tempDir.appendingPathComponent("config.json"))
+        let manager = MockLaunchAtLoginManager(status: .notRegistered)
+        // Non-throwing transition to .requiresApproval
+        manager.registerHandler = {
+            manager.status = .requiresApproval
+        }
+        let appState = AppState(configStore: store, launchAtLoginManager: manager)
+
+        appState.setLaunchAtLoginEnabled(true)
+        #expect(appState.launchAtLoginStatus == .requiresApproval)
+        #expect(!appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == nil)
+        #expect(appState.lastTriggeredMessage == "请在「系统设置 → 通用 → 登录项与扩展」中允许 Qord")
+
+        // Throwing register() that results in .requiresApproval
+        manager.status = .notRegistered
+        manager.registerHandler = {
+            manager.status = .requiresApproval
+            throw NSError(domain: "SMAppServiceErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "Operation not permitted"])
+        }
+        appState.setLaunchAtLoginEnabled(true)
+        #expect(appState.launchAtLoginStatus == .requiresApproval)
+        #expect(!appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == nil)
+        #expect(appState.lastTriggeredMessage == "请在「系统设置 → 通用 → 登录项与扩展」中允许 Qord")
+
+        appState.openLoginItemsSettings()
+        #expect(manager.openSettingsCallCount == 1)
+    }
+
+    @MainActor
+    @Test func appStateLaunchAtLoginErrorAndExternalRefresh() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QordLaunchAtLoginError-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = ConfigStore(configURL: tempDir.appendingPathComponent("config.json"))
+        let manager = MockLaunchAtLoginManager(status: .unavailable)
+        manager.registerHandler = {
+            throw LaunchAtLoginError.notBundledApp
+        }
+        let appState = AppState(configStore: store, launchAtLoginManager: manager)
+
+        #expect(appState.launchAtLoginStatus == .unavailable)
+        appState.setLaunchAtLoginEnabled(true)
+        #expect(appState.launchAtLoginStatus == .unavailable)
+        #expect(!appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == LaunchAtLoginError.notBundledApp.localizedDescription)
+        #expect(appState.lastTriggeredMessage?.contains("设置开机自启失败") == true)
+
+        // External system settings change synced on refresh
+        manager.status = .enabled
+        appState.refreshLaunchAtLoginStatus()
+        #expect(appState.launchAtLoginStatus == .enabled)
+        #expect(appState.isLaunchAtLoginEnabled)
+        #expect(appState.launchAtLoginErrorMessage == nil)
+    }
+
+    @MainActor
+    @Test func appDelegateDetectsLaunchedAsLoginItemAppleEvent() {
+        #expect(!AppDelegate.isLaunchedAsLoginItem(event: nil))
+
+        let regularOpenEvent = NSAppleEventDescriptor.appleEvent(
+            withEventClass: AEEventClass(kCoreEventClass),
+            eventID: AEEventID(kAEOpenApplication),
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        #expect(!AppDelegate.isLaunchedAsLoginItem(event: regularOpenEvent))
+
+        let loginOpenEvent = NSAppleEventDescriptor.appleEvent(
+            withEventClass: AEEventClass(kCoreEventClass),
+            eventID: AEEventID(kAEOpenApplication),
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        loginOpenEvent.setParam(
+            NSAppleEventDescriptor(enumCode: OSType(keyAELaunchedAsLogInItem)),
+            forKeyword: AEKeyword(keyAEPropData)
+        )
+        #expect(AppDelegate.isLaunchedAsLoginItem(event: loginOpenEvent))
     }
 }

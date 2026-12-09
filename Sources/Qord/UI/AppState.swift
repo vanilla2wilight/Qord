@@ -7,12 +7,15 @@ public final class AppState: ObservableObject {
     public let configStore: ConfigStore
     private let eventTapService: EventTapService
     private let conflictDetector: ConflictDetector
+    private let launchAtLoginManager: any LaunchAtLoginManaging
 
     @Published public private(set) var isAccessibilityTrusted: Bool = false
     @Published public private(set) var isTapActive: Bool = false
     @Published public private(set) var isHyperPressed: Bool = false
     @Published public private(set) var isHidutilActive: Bool = false
     @Published public private(set) var hidutilErrorMessage: String?
+    @Published public private(set) var launchAtLoginStatus: LaunchAtLoginStatus = .notRegistered
+    @Published public private(set) var launchAtLoginErrorMessage: String?
     @Published public private(set) var lastTriggeredMessage: String?
     @Published public private(set) var ruleConflictsCache: [UUID: [ShortcutConflict]] = [:]
 
@@ -37,14 +40,21 @@ public final class AppState: ObservableObject {
         configStore.config.rules
     }
 
+    public var isLaunchAtLoginEnabled: Bool {
+        launchAtLoginStatus.isEnabled
+    }
+
     public init(
         configStore: ConfigStore? = nil,
         eventTapService: EventTapService = EventTapService(),
-        conflictDetector: ConflictDetector = ConflictDetector()
+        conflictDetector: ConflictDetector = ConflictDetector(),
+        launchAtLoginManager: any LaunchAtLoginManaging = SystemLaunchAtLoginManager()
     ) {
         self.configStore = configStore ?? ConfigStore()
         self.eventTapService = eventTapService
         self.conflictDetector = conflictDetector
+        self.launchAtLoginManager = launchAtLoginManager
+        self.launchAtLoginStatus = launchAtLoginManager.currentStatus()
 
         self.configStore.objectWillChange
             .sink { [weak self] _ in
@@ -90,6 +100,7 @@ public final class AppState: ObservableObject {
             rules: configStore.config.rules
         )
         refreshPermissions(promptIfNeeded: false)
+        refreshLaunchAtLoginStatus()
         refreshAllRuleConflicts()
     }
 
@@ -128,6 +139,51 @@ public final class AppState: ObservableObject {
         }
 
         refreshHidutilStatusAsync()
+        refreshLaunchAtLoginStatus()
+    }
+
+    public func refreshLaunchAtLoginStatus() {
+        launchAtLoginStatus = launchAtLoginManager.currentStatus()
+        if launchAtLoginStatus == .enabled
+            || launchAtLoginStatus == .notRegistered
+            || launchAtLoginStatus == .requiresApproval {
+            launchAtLoginErrorMessage = nil
+        }
+    }
+
+    public func setLaunchAtLoginEnabled(_ enabled: Bool) {
+        do {
+            if enabled {
+                try launchAtLoginManager.register()
+            } else {
+                try launchAtLoginManager.unregister()
+            }
+            let nextStatus = launchAtLoginManager.currentStatus()
+            launchAtLoginStatus = nextStatus
+            launchAtLoginErrorMessage = nil
+
+            if enabled && nextStatus == .requiresApproval {
+                showToast("请在「系统设置 → 通用 → 登录项与扩展」中允许 Qord")
+            } else if enabled {
+                showToast("已开启登录时自动启动")
+            } else {
+                showToast("已关闭登录时自动启动")
+            }
+        } catch {
+            let nextStatus = launchAtLoginManager.currentStatus()
+            launchAtLoginStatus = nextStatus
+            if enabled && nextStatus == .requiresApproval {
+                launchAtLoginErrorMessage = nil
+                showToast("请在「系统设置 → 通用 → 登录项与扩展」中允许 Qord")
+            } else {
+                launchAtLoginErrorMessage = error.localizedDescription
+                showToast("设置开机自启失败：\(error.localizedDescription)")
+            }
+        }
+    }
+
+    public func openLoginItemsSettings() {
+        launchAtLoginManager.openSystemSettingsLoginItems()
     }
 
     public static var systemPermissionDisplayName: String {

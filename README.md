@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/8e32690e-ed84-4326-bb15-bafeaf7969f8
 
 👉 **[前往 GitHub Releases 免费下载最新 DMG 安装包](../../releases/latest)**
 
-下载 `Qord-v1.3.0-macOS-universal.dmg`（同时支持 Apple Silicon M 系列与 Intel Mac），可选校验 `SHA256SUMS.txt`：
+下载 `Qord-v1.3.1-macOS-universal.dmg`（同时支持 Apple Silicon M 系列与 Intel Mac），可选校验 `SHA256SUMS.txt`：
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt
@@ -41,7 +41,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ### 2. 拖拽安装
 
-1. 双击打开 `Qord-v1.3.0-macOS-universal.dmg`。
+1. 双击打开 `Qord-v1.3.1-macOS-universal.dmg`。
 2. 将 **`Qord.app`** 拖拽至右侧 **`Applications`** 文件夹替身，随后推出磁盘镜像。
 
 ### 3. 首次打开未公证开源应用的 Gatekeeper 放行说明
@@ -155,7 +155,7 @@ swift test \
 chmod +x scripts/build_app.sh scripts/build_dmg.sh scripts/generate_icon.swift
 ./scripts/build_app.sh
 
-# 3. 打包 Universal DMG 与 SHA256SUMS.txt（输出 dist/Qord-v1.3.0-macOS-universal.dmg）
+# 3. 打包 Universal DMG 与 SHA256SUMS.txt（输出 dist/Qord-v1.3.1-macOS-universal.dmg）
 ./scripts/build_dmg.sh
 ```
 
@@ -181,6 +181,7 @@ chmod +x scripts/build_app.sh scripts/build_dmg.sh scripts/generate_icon.swift
 
 ## 版本记录 (Changelog)
 
+- **v1.3.1**：新增原生**登录时自动启动（开机自启）**选项（基于 macOS `SMAppService.mainApp`，零驱动、无需 `root`），同时支持在主界面「通用」卡片与顶部菜单栏快速切换，并兼容系统审批态引导；支持识别开机登录自启并在权限就绪时静默驻留菜单栏。
 - **v1.3.0**：正式更名为 **Qord**（取自 **Q**uad 四枚修饰键 + Ch**ord** 组合键和弦，原名 `HyperSwitcher`）；Bundle ID 更新为 `com.bowen.Qord`，首次启动时自动从旧目录 `~/Library/Application Support/HyperSwitcher/config.json` 无损迁移已有规则与修饰键配置；冲突扫描升级为 `cfprefsd` 内存查询并严格跳过音乐/照片/通讯录等 TCC 隐私保护容器与符号链接目录；同步更新双语 1080p 宣传片。
 - **v1.2.1**：适配 **macOS 27+「系统设置 → 隐私与安全 → 设备控制和数据访问」** 权限名称（在 macOS 14–26 上自动保持显示「辅助功能」）；修复并完善三项核心边界保护：退出或关闭映射时完整保留/恢复用户原有的自定义非 `F18` Caps Lock 映射、强制重置 Hyper 状态时保留物理按住的右侧修饰键、工作区双应用选择器按 `Bundle ID` 去重防自配对；新增中英文双语 README 与 1080p 旁白宣传片。
 - **v1.2.0**：新增**双应用「工作区」分屏切换 (`Workspace Split-Screen`)**（统一规则编辑器支持 1 或 2 个应用、左右/上下分屏布局、50:50 / 60:40 / 40:60 比例预设、槽位互换与工作区三态联动）；支持**自定义 3–4 键左修饰 Hyper 组合**（点击键帽自由切换并可还原默认）与**应用切换快捷键 1–2 修饰键上限约束**（与 Hyper 键清晰隔离）；修复 `.cghidEventTap` 下 Hyper + 按键传递并加入 `IsSecureEventInputEnabled()` 250ms 安全输入自愈及 `.maskAlphaShift` 剥离；打磨卡片对齐与列表圆角裁切细节；完成发布前安全/隐私加固与代码精简（`SafePlistLoader` / `ConfigStore` 符号链接拦截、`hidutil` 受限环境与有界读取、访达真实目录校验、`CGEventTap` 非键盘事件快速放行、后台异步冲突检测及 `NSSupportsAutomaticGraphicsSwitching` 支持）。

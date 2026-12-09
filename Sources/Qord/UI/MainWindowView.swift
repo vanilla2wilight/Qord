@@ -42,6 +42,8 @@ struct MainWindowView: View {
                         HyperKeyCardView()
 
                         rulesSection
+
+                        generalSection
                     }
                     .padding(16)
                     .padding(.bottom, 36)
@@ -274,6 +276,76 @@ struct MainWindowView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 26)
         .padding(.horizontal, 16)
+    }
+
+    private var generalSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("通用")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            HStack(spacing: 12) {
+                Image(systemName: "power.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(appState.isLaunchAtLoginEnabled ? Color.accentColor : .secondary)
+                    .frame(width: 32, height: 32)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("登录时自动启动")
+                        .font(.subheadline.weight(.medium))
+
+                    if let error = appState.launchAtLoginErrorMessage {
+                        Text(error)
+                            .font(.caption2)
+                            .foregroundStyle(.red)
+                    } else if appState.launchAtLoginStatus == .requiresApproval {
+                        Text("需在「系统设置 → 通用 → 登录项与扩展」中允许 Qord")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    } else if appState.launchAtLoginStatus == .unavailable {
+                        Text("需以 Qord.app 应用包运行后才可配置登录自启")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("登录 macOS 后在菜单栏静默启动并保持快捷键生效")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                if appState.launchAtLoginStatus == .requiresApproval {
+                    Button("前往设置") {
+                        appState.openLoginItemsSettings()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                Toggle(
+                    "",
+                    isOn: Binding(
+                        get: { appState.isLaunchAtLoginEnabled },
+                        set: { appState.setLaunchAtLoginEnabled($0) }
+                    )
+                )
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+                .disabled(appState.launchAtLoginStatus == .unavailable)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(nsColor: .controlBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            )
+        }
     }
 
     private func ruleRow(_ rule: AppShortcutRule) -> some View {
