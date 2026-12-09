@@ -71,9 +71,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.3.1</string>
+    <string>1.3.2</string>
     <key>CFBundleVersion</key>
-    <string>15</string>
+    <string>16</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
@@ -93,6 +93,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
 EOF
 
 echo "[4/4] Ad-hoc signing ${APP_BUNDLE}..."
+xattr -cr "$APP_BUNDLE" 2>/dev/null || true
 codesign --force --deep --identifier "$BUNDLE_ID" --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
 

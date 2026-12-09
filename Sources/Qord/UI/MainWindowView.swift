@@ -328,7 +328,13 @@ struct MainWindowView: View {
                     "",
                     isOn: Binding(
                         get: { appState.isLaunchAtLoginEnabled },
-                        set: { appState.setLaunchAtLoginEnabled($0) }
+                        set: { newValue in
+                            if newValue && appState.launchAtLoginStatus == .requiresApproval {
+                                appState.openLoginItemsSettings()
+                            } else {
+                                appState.setLaunchAtLoginEnabled(newValue)
+                            }
+                        }
                     )
                 )
                 .toggleStyle(.switch)

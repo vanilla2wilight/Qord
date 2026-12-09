@@ -37,22 +37,27 @@ public struct SystemLaunchAtLoginManager: LaunchAtLoginManaging {
         Bundle.main.bundleURL.pathExtension.lowercased() == "app"
     }
 
-    public func currentStatus() -> LaunchAtLoginStatus {
-        guard isRunningFromAppBundle else {
+    internal static func mapServiceStatus(
+        _ status: SMAppService.Status,
+        isBundledApp: Bool
+    ) -> LaunchAtLoginStatus {
+        guard isBundledApp else {
             return .unavailable
         }
-        switch SMAppService.mainApp.status {
+        switch status {
         case .enabled:
             return .enabled
-        case .notRegistered:
+        case .notRegistered, .notFound:
             return .notRegistered
         case .requiresApproval:
             return .requiresApproval
-        case .notFound:
-            return .unavailable
         @unknown default:
             return .notRegistered
         }
+    }
+
+    public func currentStatus() -> LaunchAtLoginStatus {
+        Self.mapServiceStatus(SMAppService.mainApp.status, isBundledApp: isRunningFromAppBundle)
     }
 
     public func register() throws {

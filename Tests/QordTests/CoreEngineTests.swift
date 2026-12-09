@@ -3,6 +3,7 @@ import Carbon
 import CoreGraphics
 import Foundation
 import IOKit.hidsystem
+import ServiceManagement
 import Testing
 @testable import Qord
 
@@ -1774,5 +1775,14 @@ struct CoreEngineTests {
             forKeyword: AEKeyword(keyAEPropData)
         )
         #expect(AppDelegate.isLaunchedAsLoginItem(event: loginOpenEvent))
+    }
+
+    @Test func systemLaunchAtLoginManagerMapsNotFoundToNotRegisteredForBundledApp() {
+        #expect(SystemLaunchAtLoginManager.mapServiceStatus(.notFound, isBundledApp: true) == .notRegistered)
+        #expect(SystemLaunchAtLoginManager.mapServiceStatus(.notRegistered, isBundledApp: true) == .notRegistered)
+        #expect(SystemLaunchAtLoginManager.mapServiceStatus(.enabled, isBundledApp: true) == .enabled)
+        #expect(SystemLaunchAtLoginManager.mapServiceStatus(.requiresApproval, isBundledApp: true) == .requiresApproval)
+        #expect(SystemLaunchAtLoginManager.mapServiceStatus(.notFound, isBundledApp: false) == .unavailable)
+        #expect(SystemLaunchAtLoginManager.mapServiceStatus(.enabled, isBundledApp: false) == .unavailable)
     }
 }

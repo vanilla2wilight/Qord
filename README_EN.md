@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/0e2df67d-4980-4358-a8c0-de2331c152ef
 
 👉 **[Download the latest DMG from GitHub Releases](../../releases/latest)**
 
-Download `Qord-v1.3.1-macOS-universal.dmg` (supports both Apple Silicon M-series and Intel Macs). Optionally verify `SHA256SUMS.txt`:
+Download `Qord-v1.3.2-macOS-universal.dmg` (supports both Apple Silicon M-series and Intel Macs). Optionally verify `SHA256SUMS.txt`:
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt
@@ -41,7 +41,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ### 2. Drag to Applications
 
-1. Double-click `Qord-v1.3.1-macOS-universal.dmg`.
+1. Double-click `Qord-v1.3.2-macOS-universal.dmg`.
 2. Drag **`Qord.app`** into the **`Applications`** folder alias, then eject the disk image.
 
 ### 3. Opening an Unnotarized Open-Source App (Gatekeeper)
@@ -155,7 +155,7 @@ swift test \
 chmod +x scripts/build_app.sh scripts/build_dmg.sh scripts/generate_icon.swift
 ./scripts/build_app.sh
 
-# 3. Package Universal DMG and SHA256SUMS.txt (outputs dist/Qord-v1.3.1-macOS-universal.dmg)
+# 3. Package Universal DMG and SHA256SUMS.txt (outputs dist/Qord-v1.3.2-macOS-universal.dmg)
 ./scripts/build_dmg.sh
 ```
 
@@ -180,6 +180,7 @@ chmod +x scripts/build_app.sh scripts/build_dmg.sh scripts/generate_icon.swift
 
 ## Changelog
 
+- **v1.3.2**: Fixed an issue where `SMAppService.mainApp.status` returning `.notFound` on fresh installs caused the main window's Launch at Login switch to appear disabled; disabled `NSMenu.autoenablesItems` so unbundled-app state is respected consistently, and routed `.requiresApproval` toggle taps in the main window directly to System Settings → Login Items & Extensions.
 - **v1.3.1**: Added native **Launch at Login** support (powered by macOS `SMAppService.mainApp`, zero drivers, no `root`) with synchronized toggles in both the main window's General card and the menu bar dropdown, including System Settings approval guidance and silent menu-bar startup when launched at login.
 - **v1.3.0**: Rebranded to **Qord** (**Q**uad modifiers + Ch**ord**, formerly `HyperSwitcher`); updated `CFBundleIdentifier` to `com.bowen.Qord` with automatic first-launch rule &amp; modifier migration from `~/Library/Application Support/HyperSwitcher/config.json`; hardened shortcut conflict scanning to query `cfprefsd` in memory while skipping TCC-protected media/privacy bundle IDs and symlinked directories; refreshed bilingual 1080p promo videos.
 - **v1.2.1**: Adapted permission UI and documentation to **macOS 27+ "Device Control and Data Access"** (automatically displaying "Accessibility" on macOS 14–26); preserved/restored pre-existing custom non-`F18` Caps Lock mappings on toggle-off/exit, retained physical right-side modifiers across forced Hyper state resets, and deduplicated workspace app selection by `Bundle ID`; added bilingual Chinese/English READMEs and voiced 1080p promo videos.
